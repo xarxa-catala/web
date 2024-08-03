@@ -72,4 +72,5 @@ export interface Show {
 }
 
 export const currentShow = opShow
+
 export const siteName = currentShow.siteName
