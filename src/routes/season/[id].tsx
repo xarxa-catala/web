@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createResource, For, Show } from "solid-js"
+import { createEffect, createResource, For, Show } from "solid-js"
+import { createStore } from "solid-js/store";
 import { useParams, useSearchParams } from "solid-start"
 import { EpisodeCover } from "~/components/EpisodeCover"
 import { Season } from "~/models/Season"
@@ -6,56 +7,211 @@ import { VideoPlayer } from "~/components/VideoPlayer"
 import { setFullScreen } from "~/root"
 import { getSeasonDetail } from "~/service"
 import { ShowCover } from "~/components/ShowCover"
+import { removeNumericPrefix } from "~/utils"
 
 const defaultSeason: Season = { id: 0, nom: "", cover: undefined, description: "", videos: [] }
 
+const watch_percentage_to_completed = 0.85
+
+
+
+type EpisodeProgress = {
+    watched: boolean;
+    timestamp: number;
+    duration: number;
+};
+
 export default function SeasonPage() {
-    const params = useParams<{ id: string }>()
-    const [searchParams, setSearchParams] = useSearchParams<{ episodeId: string }>();
-    const [season] = createResource(getSeasonEpisodes, { initialValue: defaultSeason })
+    const params = useParams<{ id: string }>();
+    const [searchParams, setSearchParams] =
+        useSearchParams<{ episodeId: string }>();
+
+    const [season] = createResource(getSeasonEpisodes, {
+        initialValue: defaultSeason
+    });
+
+    // Load watch history for this season
+    const storageKey = `watchedEpisodes-${params.id}`;
+
+    function loadWatchedEpisodes(): Record<string, EpisodeProgress> {
+        try {
+            const saved = localStorage.getItem(storageKey);
+            return saved ? JSON.parse(saved) : {};
+        } catch {
+            return {};
+        }
+    }
+
+    const [watchedEpisodes, setWatchedEpisodes] =
+        createStore<Record<string, EpisodeProgress>>(
+            loadWatchedEpisodes()
+        );
+
+    // Save episode progress
+    function saveEpisodeProgress(
+        id: number,
+        watched: boolean,
+        timestamp: number,
+        duration: number
+    ) {
+        const progress: EpisodeProgress = {
+            watched,
+            timestamp,
+            duration
+        };
+
+        setWatchedEpisodes(String(id), progress);
+
+        localStorage.setItem(
+            storageKey,
+            JSON.stringify({
+                ...watchedEpisodes,
+                [id]: progress
+            })
+        );
+    }
+
+    // Toggle watched status
+    function saveWatchedEpisode(id: number, watched: boolean, timestamp: number | null, epDuration: number | null | undefined) {
+        const current = getWatchedEpisode(id);
+
+        const duration = epDuration ?? current?.duration ?? 0;
+
+        saveEpisodeProgress(
+            id,
+            watched,
+            watched ? 0 : (timestamp ?? 0),
+            duration
+        );
+    }
+
+    // Retrieve episode progress
+    function getWatchedEpisode(
+        id: number
+    ): EpisodeProgress | undefined {
+        const episodes = watchedEpisodes[String(id)];
+
+        return episodes;
+    }
+
+    // Retrieve all watched episodes
+    function getAllWatchedEpisodes(): Record<string, EpisodeProgress> {
+        return watchedEpisodes;
+    }
 
     const playingEpisode = () => {
-        if (season().videos != undefined && searchParams.episodeId != undefined) {
-            return season().videos.find((video) => video.id === Number(searchParams.episodeId))
+        if (
+            season().videos != undefined &&
+            searchParams.episodeId != undefined
+        ) {
+            return season().videos.find(
+                (video) => video.id === Number(searchParams.episodeId)
+            );
         }
 
-        return undefined
-    }
+        return undefined;
+    };
 
-    createEffect(() => setFullScreen(playingEpisode() != undefined))
+    createEffect(() =>
+        setFullScreen(playingEpisode() != undefined)
+    );
 
     async function getSeasonEpisodes(): Promise<Season> {
-        return await getSeasonDetail(Number(params.id)) || defaultSeason
+        return await getSeasonDetail(Number(params.id)) || defaultSeason;
     }
 
-    return <div class="mx-4 lg:mx-0">
-        <div class="flex flex-row flex-wrap justify-center mt-8 gap-8 mb-8 lg:mb-0">
-            <div class="rounded-lg w-80 h-[480px]">
-                <ShowCover imageUrl={season().cover} />
-            </div>
-            <div class="flex flex-col items-start">
-                <p class="text-3xl text-white">{season().nom}</p>
-                <p class="text-white lg:w-[800px] my-3">
-                    {season().description}
-                </p>
-                <div class="flex flex-row justify-center w-full">
-                    <div class="flex flex-col mt-2 w-full">
-                        <For each={season().videos}>{(episode, i) =>
-                            <div class="w-full" onClick={() => setSearchParams({ episodeId: episode.id })}>
-                                <EpisodeCover name={episode.nom} index={i() + 1} />
-                            </div>
-                        }</For>
+    return (
+        <div class="flex flex-col items-center w-full">
+            <div class="flex flex-col mx-4 lg:flex-row lg:w-3/4 gap-4 mt-8 flex-wrap items-center lg:items-start justify-center">
+
+                <div class="w-80 h-[480px]">
+                    <ShowCover imageUrl={season().cover} />
+                </div>
+
+                <div class="flex-1 flex flex-col">
+                    <p class="text-3xl">
+                        {removeNumericPrefix(season().nom)}
+                    </p>
+
+                    <div class="flex flex-row justify-center flex-wrap mt-4 lg:justify-start">
+                        <For each={season().videos}>
+                            {(episode) => {
+                                const progress = () =>
+                                    getWatchedEpisode(episode.id);
+
+                                return (
+                                    <div
+                                        class="w-full"
+                                        onClick={() =>
+                                            setSearchParams({
+                                                episodeId: episode.id
+                                            })
+                                        }
+                                    >
+                                        <EpisodeCover
+                                            thumbnail={episode.thumbnail}
+                                            name={episode.nom}
+                                            description={episode.description}
+
+                                            watched={
+                                                progress()?.watched ?? false
+                                            }
+
+                                            timestamp={
+                                                progress()?.timestamp ?? 0
+                                            }
+
+                                            duration={
+                                                progress()?.duration ?? 0
+                                            }
+
+                                            onWatchedChange={(watched) =>
+                                                saveWatchedEpisode(
+                                                    episode.id,
+                                                    watched,
+                                                    null,
+                                                    null
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                );
+                            }}
+                        </For>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <Show when={playingEpisode()}>
-            {episode =>
-                <div class="w-full h-full fixed top-0 left-0 bg-black">
-                    <VideoPlayer url={episode().url} title={episode().nom} goBack={() => setSearchParams({ episodeId: undefined }, { replace: true })} />
-                </div>
-            }
-        </Show>
-    </div>
+            <Show when={playingEpisode()}>
+                {(episode) => (
+                    <div class="w-full h-full fixed top-0 left-0 bg-black">
+                        <VideoPlayer
+                            url={episode().url}
+                            title={episode().nom}
+                            previousTimestamp={getWatchedEpisode(episode().id)?.timestamp || 0 }
+                            goBack={() =>
+                                setSearchParams(
+                                    { episodeId: undefined },
+                                    { replace: true }
+                                )
+                            }
+                            onProgress={(timestamp, duration) => {
+                                const roundedTimestamp = Math.round(timestamp);
+
+                                if (roundedTimestamp % 5 == 0 && roundedTimestamp >= 60) {
+                                    const persistedTimestamp = getWatchedEpisode(episode().id)?.timestamp
+
+                                    if (persistedTimestamp != roundedTimestamp) {
+                                        const watched = (roundedTimestamp / duration) > watch_percentage_to_completed
+                                        saveWatchedEpisode(episode().id, watched, roundedTimestamp, duration)
+                                    }
+                                }
+                            }
+                            }
+                        />
+                    </div>
+                )}
+            </Show>
+        </div>
+    );
 }

@@ -1,6 +1,6 @@
 import { Show, createSignal } from "solid-js"
-import Logo from "~/assets/dw_logo.svg"
 import { currentShow } from "~/config"
+import { removeNumericPrefix } from "~/utils"
 
 export function SeasonCover(
     props: {
@@ -9,6 +9,7 @@ export function SeasonCover(
     }
 ) {
     const [showAlternativeUi, setShowAlternativeUi] = createSignal(false)
+    const nameTrimmed = removeNumericPrefix(props.name)
 
     return <div class="group flex flex-col items-center cursor-pointer relative w-32">
         <div class="w-full h-48 rounded-lg overflow-clip">
@@ -27,6 +28,6 @@ export function SeasonCover(
                 />
             </Show>
         </div>
-        <p class="text-sm mt-2 mb-3">{props.name}</p>
+        <p class="text-sm mt-2 mb-3">{nameTrimmed}</p>
     </div>
 }
