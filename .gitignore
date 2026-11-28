@@ -40,3 +40,4 @@ packages/solid/universal/src/universal.d.ts
 /.devcontainer.json
 /devcontainer
 
+.solid/

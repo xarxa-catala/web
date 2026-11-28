@@ -12,7 +12,15 @@ import BackIcon from "../assets/icons/back.svg"
 import { createMemo, createSignal, onMount, Show } from "solid-js"
 import "./VideoPlayer.scss"
 
-export function VideoPlayer(props: { title: string, url: string, goBack: () => any }) {
+export function VideoPlayer(
+    props: {
+        title: string,
+        url: string,
+        previousTimestamp: number,
+        goBack: () => void,
+        onProgress: (timestamp: number, duration: number) => void,
+    }
+) {
     let videoWrapper: Element | undefined = undefined
     let video: HTMLVideoElement | undefined = undefined
     let hideUiTimer: NodeJS.Timer | undefined = undefined
@@ -29,6 +37,8 @@ export function VideoPlayer(props: { title: string, url: string, goBack: () => a
             return PlayIcon
         }
     })
+
+    const [hasAlreadySetPreviousTimestamp, setHasAlreadySetPreviousTimestamp] = createSignal(false)
     const [progress, setProgress] = createSignal(0.0)
     const [volume, setVolume] = createSignal(1)
     const [isMuted, setIsMuted] = createSignal(false)
@@ -55,6 +65,20 @@ export function VideoPlayer(props: { title: string, url: string, goBack: () => a
     const videoProgress = createMemo(() => {
         return (video?.duration || 0) * (progress() / 100)
     })
+
+
+    function seekToInitialTimestamp() {
+         if (!hasAlreadySetPreviousTimestamp()) {
+            onSeekToPercentage((props.previousTimestamp || 0) / (video?.duration || 1))
+            setHasAlreadySetPreviousTimestamp(true)
+        }
+    }
+
+    function loadedMetadata() {
+        setVideoDuration(video?.duration || 0)
+
+        seekToInitialTimestamp()
+    }
 
 
     function showUiControls() {
@@ -88,17 +112,21 @@ export function VideoPlayer(props: { title: string, url: string, goBack: () => a
         if (video != null) {
             const playerProgress = ((video.currentTime / video.duration) * 100)
             setProgress(playerProgress)
+            props.onProgress(video.currentTime, video.duration)
         }
     }
 
     function changePlayPause() {
-        console.log("Show: " + showVideoControls())
+        showUiControls()
+
         if (video != null && showVideoControls()) {
             if (video != null) {
                 if (isVideoPlaying(video)) {
                     video.pause()
                 } else {
                     video.play()
+
+                    seekToInitialTimestamp()
                 }
             }
         }
@@ -106,6 +134,8 @@ export function VideoPlayer(props: { title: string, url: string, goBack: () => a
 
     function onPlayPause(playVideo: boolean) {
         if (playVideo != play()) {
+
+
             setPlay(playVideo)
         }
     }
@@ -155,12 +185,21 @@ export function VideoPlayer(props: { title: string, url: string, goBack: () => a
         const layerX: number = (event as any).layerX
         const width: number = (event.currentTarget as any).clientWidth
         const percentage = layerX / width
+        onSeekToPercentage(percentage)
+    }
+
+    function onSeekToPercentage(percentage: number | null) {
+        if (percentage == null) return;
 
         if (video != null) {
             video.currentTime = video.duration * percentage
             setProgress(percentage * 100)
         }
     }
+
+
+
+
 
     function rewind() {
         if (video != null) {
@@ -175,7 +214,10 @@ export function VideoPlayer(props: { title: string, url: string, goBack: () => a
     }
 
     function keyDown(event: KeyboardEvent) {
-        console.log(event)
+        if (showVideoControls()) {
+            showUiControls()
+        }
+
         if (event.key == "ArrowRight") {
             forward()
         } else if (event.key == "ArrowLeft") {
@@ -219,9 +261,16 @@ export function VideoPlayer(props: { title: string, url: string, goBack: () => a
                 onWaiting={() => onWaiting(true)}
                 onPlaying={() => onWaiting(false)}
                 onVolumeChange={(e) => updateVolumeState(e.currentTarget)}
-                onLoadedMetadata={() => setVideoDuration(video?.duration || 0)}
+                onLoadedMetadata={() => loadedMetadata()}
                 onKeyDown={keyDown}>
-                <source src={props.url} type="video/mp4" />
+                <source
+                    src={props.url.replace(/\.mp4$/, ".vp9.webm")}
+                    type="video/webm"
+                />
+                <source
+                    src={props.url}
+                    type="video/mp4"
+                />
             </video>
 
             <Show
