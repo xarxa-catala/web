@@ -2,10 +2,12 @@
 import { createMemo } from "solid-js";
 import { Show } from "solid-js"
 import { currentShow } from "~/config";
+import { parseEpisodeName } from "~/utils";
 
 
 type EpisodeCoverProps = {
     name: string;
+    index: number,
     thumbnail: string;
     description: string;
     watched: boolean;
@@ -31,6 +33,11 @@ export function EpisodeCover(props: EpisodeCoverProps) {
     const watchedLabel = createMemo(() =>
         props.watched ? "Marcar com a no vist" : "Marcar com a vist"
     );
+
+    const episodeTitleParts = createMemo(() =>
+        parseEpisodeName(props.name)
+    )
+
 
 
     return (
@@ -103,8 +110,8 @@ export function EpisodeCover(props: EpisodeCoverProps) {
 
             {/* Episode information */}
             <div class="ml-4 min-w-0 min-h-0 flex-1 overflow-hidden">
-                <p class="ms-2 text-xl mt-1 line-clamp-1">
-                    {props.name}
+                <p class="ms-2 text-l mt-1 line-clamp-1">
+                    {episodeTitleParts()?.epNum ?? props.index} - {episodeTitleParts()?.title}
                 </p>
 
                 <p class={`ms-2 mt-1 text-sm line-clamp-4 text-gray-300 ${props.description == null ? "italic" : "non-italic"

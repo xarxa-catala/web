@@ -7,7 +7,7 @@ import { VideoPlayer } from "~/components/VideoPlayer"
 import { setFullScreen } from "~/root"
 import { getSeasonDetail } from "~/service"
 import { ShowCover } from "~/components/ShowCover"
-import { removeNumericPrefix } from "~/utils"
+import { parseEpisodeName, removeNumericPrefix } from "~/utils"
 
 const defaultSeason: Season = { id: 0, nom: "", cover: undefined, description: "", videos: [] }
 
@@ -135,7 +135,7 @@ export default function SeasonPage() {
 
                     <div class="flex flex-row justify-center flex-wrap mt-4 lg:justify-start">
                         <For each={season().videos}>
-                            {(episode) => {
+                            {(episode, i) => {
                                 const progress = () =>
                                     getWatchedEpisode(episode.id);
 
@@ -151,6 +151,7 @@ export default function SeasonPage() {
                                         <EpisodeCover
                                             thumbnail={episode.thumbnail}
                                             name={episode.nom}
+                                            index={i() +1}
                                             description={episode.description}
 
                                             watched={
