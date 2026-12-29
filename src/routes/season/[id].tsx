@@ -2,6 +2,7 @@ import { createEffect, createResource, For, Show } from "solid-js"
 import { createStore } from "solid-js/store";
 import { useParams, useSearchParams } from "solid-start"
 import { EpisodeCover } from "~/components/EpisodeCover"
+import { Episode } from "~/models/Episode"
 import { Season } from "~/models/Season"
 import { VideoPlayer } from "~/components/VideoPlayer"
 import { setFullScreen } from "~/root"
@@ -9,7 +10,7 @@ import { getSeasonDetail } from "~/service"
 import { ShowCover } from "~/components/ShowCover"
 import { parseEpisodeName, removeNumericPrefix } from "~/utils"
 
-const defaultSeason: Season = { id: 0, nom: "", cover: undefined, description: "", videos: [] }
+const defaultSeason: Season = { id: 0, nom: "", cover: undefined, description: "", videos: [], disabled: false }
 
 const watch_percentage_to_completed = 0.85
 
@@ -20,6 +21,8 @@ type EpisodeProgress = {
     timestamp: number;
     duration: number;
 };
+
+type PlayableEpisode = Episode & { url: string };
 
 export default function SeasonPage() {
     const params = useParams<{ id: string }>();
@@ -99,14 +102,24 @@ export default function SeasonPage() {
         return watchedEpisodes;
     }
 
-    const playingEpisode = () => {
+    function isEpisodePlayable(episode: Episode): episode is PlayableEpisode {
+        return !season().disabled && !!episode.url;
+    }
+
+    const playingEpisode = (): PlayableEpisode | undefined => {
+        const videos = season().videos;
+
         if (
-            season().videos != undefined &&
+            videos != undefined &&
             searchParams.episodeId != undefined
         ) {
-            return season().videos.find(
+            const episode = videos.find(
                 (video) => video.id === Number(searchParams.episodeId)
             );
+
+            if (episode && isEpisodePlayable(episode)) {
+                return episode;
+            }
         }
 
         return undefined;
@@ -125,7 +138,7 @@ export default function SeasonPage() {
             <div class="flex flex-col mx-4 lg:flex-row lg:w-3/4 gap-4 mt-8 flex-wrap items-center lg:items-start justify-center">
 
                 <div class="w-80 h-[480px]">
-                    <ShowCover imageUrl={season().cover} />
+                    <ShowCover imageUrl={season().cover} disabled={season().disabled} />
                 </div>
 
                 <div class="flex-1 flex flex-col">
@@ -133,26 +146,34 @@ export default function SeasonPage() {
                         {removeNumericPrefix(season().nom)}
                     </p>
 
+                    <Show when={season().disabled}>
+                        <div class="mt-2 rounded-md bg-slate-800 px-3 py-2 text-sm text-gray-200" role="status">Aquesta temporada no està disponible</div>
+                    </Show>
+
                     <div class="flex flex-row justify-center flex-wrap mt-4 lg:justify-start">
                         <For each={season().videos}>
                             {(episode, i) => {
                                 const progress = () =>
                                     getWatchedEpisode(episode.id);
+                                const episodeDisabled = () => !isEpisodePlayable(episode);
 
                                 return (
                                     <div
                                         class="w-full"
-                                        onClick={() =>
+                                        onClick={() => {
+                                            if (episodeDisabled()) return;
+
                                             setSearchParams({
                                                 episodeId: episode.id
-                                            })
-                                        }
+                                            });
+                                        }}
                                     >
                                         <EpisodeCover
                                             thumbnail={episode.thumbnail}
                                             name={episode.nom}
                                             index={i() +1}
                                             description={episode.description}
+                                            disabled={episodeDisabled()}
 
                                             watched={
                                                 progress()?.watched ?? false

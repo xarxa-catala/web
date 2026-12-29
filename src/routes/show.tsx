@@ -38,7 +38,7 @@ export default function Show() {
                 <div class="flex flex-row justify-center flex-wrap mt-4 lg:justify-start">
                     <For each={episodes()}>{(season, i) =>
                         <div class="p-2" onClick={() => navigator("/season/" + season.id)}>
-                            <SeasonCover name={season.nom} imageUrl={season.cover} />
+                            <SeasonCover name={season.nom} imageUrl={season.cover} disabled={season.disabled} />
                         </div>
                     }</For>
                 </div>

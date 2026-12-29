@@ -13,6 +13,7 @@ type EpisodeCoverProps = {
     watched: boolean;
     timestamp: number;
     duration: number;
+    disabled: boolean;
     onWatchedChange: (watched: boolean) => void;
 };
 
@@ -41,42 +42,48 @@ export function EpisodeCover(props: EpisodeCoverProps) {
 
 
     return (
-        <div class="relative flex flex-row
-            cursor-pointer h-24 min-h-24 lg:h-48 lg:min-h-48 my-2
-            hover:bg-slate-800 hover:border-slate-500 rounded-lg border-transparent border-2
-            w-full overflow-hidden">
+        <div class={`relative flex flex-row
+            h-24 min-h-24 lg:h-48 lg:min-h-48 my-2
+            ${props.disabled ? "cursor-default" : "cursor-pointer hover:bg-slate-800 hover:border-slate-500"}
+            rounded-lg border-transparent border-2
+            w-full overflow-hidden`}>
 
             <div class="relative h-full w-40 lg:w-80 shrink-0
                         bg-blue-900 rounded-lg overflow-hidden
                         flex items-center justify-center">
 
                 <object
-                    class="h-full w-full rounded-lg object-cover"
+                    class={`h-full w-full rounded-lg object-cover ${props.disabled ? "grayscale" : ""}`}
                     data={props.thumbnail}
                     type="image/png"
                 >
                     <img
                         src={currentShow.logo}
                         alt={props.name}
-                        class="h-full w-full object-contain p-2"
+                        class={`h-full w-full object-contain p-2 ${props.disabled ? "grayscale" : ""}`}
                     />
                 </object>
                 {/* Watched checkbox */}
                 <button
                     type="button"
+                    disabled={props.disabled}
                     aria-label={watchedLabel()}
                     aria-pressed={props.watched}
                     title={watchedLabel()}
                     class={`absolute top-2 right-2 w-7 h-7 rounded-md
                         flex items-center justify-center border-2 shadow-md
                         transition-colors
+                        ${props.disabled ? "cursor-default" : "cursor-pointer"}
                         ${props.watched
                             ? "bg-yellow-500 border-yellow-700 text-white"
-                            : "bg-gray-700/80 border-gray-400 text-transparent hover:border-white"
-                        }`}
+                            : "bg-gray-700/80 border-gray-400 text-transparent"
+                        }
+                        ${!props.watched && !props.disabled ? "hover:border-white" : ""}`}
                     onClick={(e) => {
                         e.stopPropagation();
-                        props.onWatchedChange(!props.watched);
+                        if (!props.disabled) {
+                            props.onWatchedChange(!props.watched);
+                        }
                     }}
                 >
                     {props.watched && (

@@ -3,5 +3,5 @@ export interface Episode {
     nom: string,
     thumbnail: string,
     description: string,
-    url: string,
+    url: string | null,
 }

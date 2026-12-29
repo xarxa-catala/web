@@ -6,4 +6,5 @@ export interface Season {
     nom: string,
     description: string,
     cover: string | undefined,
+    disabled: boolean,
 }
