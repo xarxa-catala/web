@@ -10,6 +10,7 @@ import Volume2Icon from "../assets/icons/volume_2.svg"
 import Volume3Icon from "../assets/icons/volume_3.svg"
 import BackIcon from "../assets/icons/back.svg"
 import { createMemo, createSignal, onMount, Show } from "solid-js"
+import { shouldUseNonVp9 } from "../utils"
 import "./VideoPlayer.scss"
 
 export function VideoPlayer(
@@ -21,6 +22,7 @@ export function VideoPlayer(
         onProgress: (timestamp: number, duration: number) => void,
     }
 ) {
+    const useNonVp9 = shouldUseNonVp9()
     let videoWrapper: Element | undefined = undefined
     let video: HTMLVideoElement | undefined = undefined
     let hideUiTimer: NodeJS.Timer | undefined = undefined
@@ -263,10 +265,12 @@ export function VideoPlayer(
                 onVolumeChange={(e) => updateVolumeState(e.currentTarget)}
                 onLoadedMetadata={() => loadedMetadata()}
                 onKeyDown={keyDown}>
-                <source
-                    src={props.url.replace(/\.mp4$/, ".vp9.webm")}
-                    type="video/webm"
-                />
+                <Show when={!useNonVp9}>
+                    <source
+                        src={props.url.replace(/\.mp4$/, ".vp9.webm")}
+                        type="video/webm"
+                    />
+                </Show>
                 <source
                     src={props.url}
                     type="video/mp4"

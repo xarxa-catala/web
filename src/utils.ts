@@ -1,4 +1,16 @@
 
+export function shouldUseNonVp9(): boolean {
+  if (typeof navigator === "undefined") return false;
+
+  const userAgent = navigator.userAgent;
+  const isIPad = /iPad/i.test(userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isSafari = /Safari/i.test(userAgent) &&
+    !/(Chrome|Chromium|CriOS|Edg|EdgiOS|OPR|OPiOS|Firefox|FxiOS|SamsungBrowser)/i.test(userAgent);
+
+  return isIPad || isSafari;
+}
+
 export function removeNumericPrefix(str: string): string {
   return str.replace(/^\d+\s*[-–—]?\s*/, '');
 }
